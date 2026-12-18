@@ -3,9 +3,10 @@
 // in the LICENSE file in the root directory of this source tree.
 
 // Order change flow:
-// 1. Get an existing order by ID using client.GetOrder(...)
-// 2. Create a new order change request using client.CreateOrderChangeRequest(...)
-// 3. Get the order change offer using client.CreatePendingOrderChange(...)
+//  1. Get an existing order by ID using client.GetOrder(...)
+//  2. Create a new order change request using client.CreateOrderChangeRequest(...)
+//  3. Create a pending order change from a selected order change offer using client.CreatePendingOrderChange(...),
+//     then confirm it using client.ConfirmOrderChange(...)
 package duffel
 
 import (
@@ -35,8 +36,8 @@ type (
 		OrderID           string             `json:"order_id"`
 		Slices            SliceChange        `json:"slices"`
 		OrderChangeOffers []OrderChangeOffer `json:"order_change_offers"`
-		CreatedAt         string             `json:"created_at"`
-		UpdatedAt         string             `json:"updated_at"`
+		CreatedAt         DateTime           `json:"created_at"`
+		UpdatedAt         DateTime           `json:"updated_at"`
 		LiveMode          bool               `json:"live_mode"`
 	}
 
@@ -71,9 +72,8 @@ type (
 		RawNewTotalAmount       string         `json:"new_total_amount"`
 		RawChangeTotalCurrency  string         `json:"change_total_currency"`
 		RawChangeTotalAmount    string         `json:"change_total_amount"`
-		ExpiresAt               string         `json:"expires_at"`
+		ExpiresAt               DateTime       `json:"expires_at"`
 		CreatedAt               DateTime       `json:"created_at"`
-		UpdatedAt               string         `json:"updated_at"`
 		LiveMode                bool           `json:"live_mode"`
 		ConfirmedAt             DateTime       `json:"confirmed_at"`
 	}
@@ -118,7 +118,7 @@ type (
 			ctx context.Context, params OrderChangeRequestParams, opts ...RequestOption,
 		) (*OrderChangeRequest, error)
 		GetOrderChangeRequest(ctx context.Context, id string, opts ...RequestOption) (*OrderChangeRequest, error)
-		CreatePendingOrderChange(ctx context.Context, orderChangeRequestID string, opts ...RequestOption) (
+		CreatePendingOrderChange(ctx context.Context, orderChangeOfferID string, opts ...RequestOption) (
 			*OrderChange, error,
 		)
 		ConfirmOrderChange(
@@ -216,10 +216,18 @@ func (a *API) GetOrderChangeOffer(ctx context.Context, id string, opts ...Reques
 		WithOptions(opts...).Single(ctx)
 }
 
-// ListOrderChangeOffers retrieves a paginated list of order change offers.
+// ListOrderChangeOffers retrieves a paginated list of order change offers. Duffel requires OrderChangeRequestID.
 func (a *API) ListOrderChangeOffers(
 	ctx context.Context, params ...ListOrderChangeOffersParams,
 ) *Iter[OrderChangeOffer] {
+	var requestID string
+	if len(params) > 0 {
+		requestID = params[0].OrderChangeRequestID
+	}
+	if err := validateID(requestID, orderChangeRequestIDPrefix); err != nil {
+		return ErrIter[OrderChangeOffer](err)
+	}
+
 	return newRequestWithAPI[ListOrderChangeOffersParams, OrderChangeOffer](a).
 		Get("/air/order_change_offers").
 		WithParams(normalizeParams(params)...).
@@ -236,6 +244,34 @@ func validateID(id, prefix string) error {
 	}
 
 	return nil
+}
+
+func (o *OrderChange) ChangeTotalAmount() currency.Amount {
+	amount, err := currency.NewAmount(o.RawChangeTotalAmount, o.RawChangeTotalCurrency)
+	if err != nil {
+		return currency.Amount{}
+	}
+
+	return amount
+}
+
+func (o *OrderChange) NewTotalAmount() currency.Amount {
+	amount, err := currency.NewAmount(o.RawNewTotalAmount, o.RawNewTotalCurrency)
+	if err != nil {
+		return currency.Amount{}
+	}
+
+	return amount
+}
+
+// PenaltyTotalAmount returns the penalty imposed by the airline for making this change.
+func (o *OrderChange) PenaltyTotalAmount() currency.Amount {
+	amount, err := currency.NewAmount(o.RawPenaltyTotalAmount, o.RawPenaltyTotalCurrency)
+	if err != nil {
+		return currency.Amount{}
+	}
+
+	return amount
 }
 
 func (o *OrderChangeOffer) ChangeTotalAmount() currency.Amount {

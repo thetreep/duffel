@@ -25,8 +25,8 @@ type (
 		// A list of rows in this cabin.
 		Rows []Row `json:"rows"`
 
-		// Where the wings of the aircraft are in relation to rows in the cabin.
-		Wings Wing `json:"wings"`
+		// Where the wings of the aircraft are in relation to rows in the cabin. Nil when the airline does not say.
+		Wings *Wing `json:"wings"`
 	}
 
 	// Row represents a row in a cabin.
@@ -80,21 +80,22 @@ type (
 	}
 
 	SeatmapClient interface {
-		// GetSeatmap returns an iterator for the seatmaps of a given Offer.
+		// GetSeatmap returns the seatmaps of a given Offer. The endpoint is not paginated.
 		GetSeatmap(ctx context.Context, offerID string, opts ...RequestOption) ([]*Seatmap, error)
 		SeatmapForOffer(ctx context.Context, offer Offer, opts ...RequestOption) ([]*Seatmap, error)
 	}
 )
 
 const (
-	ElementTypeSeat     ElementType = "seat"
-	ElementTypeBassinet ElementType = "bassinet"
-	ElementTypeEmpty    ElementType = "empty"
-	ElementTypeExitRow  ElementType = "exit_row"
-	ElementTypeLavatory ElementType = "lavatory"
-	ElementTypeGalley   ElementType = "galley"
-	ElementTypeCloset   ElementType = "closet"
-	ElementTypeStairs   ElementType = "stairs"
+	ElementTypeSeat                  ElementType = "seat"
+	ElementTypeBassinet              ElementType = "bassinet"
+	ElementTypeEmpty                 ElementType = "empty"
+	ElementTypeExitRow               ElementType = "exit_row"
+	ElementTypeLavatory              ElementType = "lavatory"
+	ElementTypeGalley                ElementType = "galley"
+	ElementTypeCloset                ElementType = "closet"
+	ElementTypeStairs                ElementType = "stairs"
+	ElementTypeRestrictedSeatGeneral ElementType = "restricted_seat_general"
 )
 
 func (e ElementType) String() string {

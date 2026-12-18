@@ -6,10 +6,12 @@ package duffel
 
 import (
 	"context"
+	"net/http"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"gopkg.in/h2non/gock.v1"
 )
 
@@ -44,4 +46,17 @@ func TestGetSeatmaps(t *testing.T) {
 
 	serviceAmount := seat.Cabins[0].Rows[0].Sections[0].Elements[0].AvailableServices[0].TotalAmount().String()
 	a.Equal("30.00 GBP", serviceAmount)
+}
+
+func TestGetSeatmapNullWings(t *testing.T) {
+	a := assert.New(t)
+	client, _ := newRecordingClient(t, http.StatusOK, "fixtures/200-get-seatmap-null-wings.json")
+
+	seats, err := client.GetSeatmap(context.TODO(), "off_00009htYpSCXrwaB9DnUm0")
+	require.NoError(t, err)
+	require.NotEmpty(t, seats)
+
+	a.Nil(seats[0].Cabins[0].Wings)
+	elements := seats[0].Cabins[0].Rows[0].Sections[0].Elements
+	a.Equal(ElementTypeRestrictedSeatGeneral, elements[len(elements)-1].Type)
 }

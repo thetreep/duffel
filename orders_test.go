@@ -6,6 +6,7 @@ package duffel
 
 import (
 	"context"
+	"net/http"
 	"net/url"
 	"testing"
 	"time"
@@ -14,6 +15,7 @@ import (
 	"gopkg.in/h2non/gock.v1"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestUnmarshalOrderWithCurrency(t *testing.T) {
@@ -366,4 +368,39 @@ func TestListOrdersParamsEncode(t *testing.T) {
 			assert.Equal(t, tt.want, got)
 		})
 	}
+}
+
+func TestListOrderServices(t *testing.T) {
+	a := assert.New(t)
+	client, rec := newRecordingClient(t, http.StatusOK, "fixtures/200-list-order-services.json")
+
+	services, err := client.ListOrderServices(context.TODO(), "ord_0000A3bQ8FJIQoEfuC07n6")
+	require.NoError(t, err)
+	a.Equal("/air/orders/ord_0000A3bQ8FJIQoEfuC07n6/available_services", rec.Path)
+	require.Len(t, services, 1)
+	a.Equal("aso_00009UhD4ongolulWd9123", services[0].ID)
+	a.Equal("baggage", services[0].Type)
+	a.Equal("15.00", services[0].RawTotalAmount)
+
+	_, err = client.ListOrderServices(context.TODO(), "off_0000A3bQ8FJIQoEfuC07n6")
+	a.Error(err)
+}
+
+func TestAddOrderService(t *testing.T) {
+	a := assert.New(t)
+	client, rec := newRecordingClient(t, http.StatusOK, "fixtures/200-get-order.json")
+
+	_, err := client.AddOrderService(context.TODO(), "ord_0000A3bQ8FJIQoEfuC07n6", AddOrderServiceInput{
+		AddServices: []ServiceCreateInput{{ID: "ase_00009hj8USM7Ncg31cB123", Quantity: 1}},
+		Payment:     PaymentCreateInput{Type: PaymentMethodBalance, Amount: "30.20", Currency: "GBP"},
+	})
+	require.NoError(t, err)
+	a.Equal(http.MethodPost, rec.Method)
+	a.Equal("/air/orders/ord_0000A3bQ8FJIQoEfuC07n6/services", rec.Path)
+	a.JSONEq(`{"data":{
+		"add_services":[{"id":"ase_00009hj8USM7Ncg31cB123","quantity":1}],
+		"payment":{"type":"balance","amount":"30.20","currency":"GBP"}}}`, rec.Body)
+
+	_, err = client.AddOrderService(context.TODO(), "bad_id", AddOrderServiceInput{})
+	a.Error(err)
 }

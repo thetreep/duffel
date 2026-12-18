@@ -1,0 +1,21 @@
+{
+  "data": [
+    {
+      "id": "aso_00009UhD4ongolulWd9123",
+      "maximum_quantity": 1,
+      "passenger_ids": [
+        "pas_00009hj8USM7Ncg31cBCLL"
+      ],
+      "segment_ids": [
+        "seg_00009hj8USM7Ncg31cB456"
+      ],
+      "total_amount": "15.00",
+      "total_currency": "GBP",
+      "type": "baggage",
+      "metadata": {
+        "type": "checked",
+        "maximum_weight_kg": 23
+      }
+    }
+  ]
+}

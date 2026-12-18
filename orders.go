@@ -139,7 +139,7 @@ type (
 		// AddServices The services you want to add to the order.
 		AddServices []ServiceCreateInput `json:"add_services"`
 
-		// Payment The payment details to pay for the services.
+		// Payment The payment details to pay for the services. Duffel accepts only type balance for added services.
 		Payment PaymentCreateInput `json:"payment"`
 	}
 
@@ -398,8 +398,11 @@ func (a *API) ListOrders(ctx context.Context, params ...ListOrdersParams) *Iter[
 		Iter(ctx)
 }
 
-// ListOrderServices returns a list of available services for an order.
+// ListOrderServices returns a list of available services for an order. After booking, Duffel returns only baggage services.
 func (a *API) ListOrderServices(ctx context.Context, id string, opts ...RequestOption) ([]*AvailableService, error) {
+	if err := validateID(id, orderIDPrefix); err != nil {
+		return nil, err
+	}
 	return newRequestWithAPI[EmptyPayload, AvailableService](a).
 		Get("/air/orders/" + id + "/available_services").WithOptions(opts...).Slice(ctx)
 }
@@ -408,6 +411,9 @@ func (a *API) ListOrderServices(ctx context.Context, id string, opts ...RequestO
 func (a *API) AddOrderService(
 	ctx context.Context, id string, input AddOrderServiceInput, opts ...RequestOption,
 ) (*Order, error) {
+	if err := validateID(id, orderIDPrefix); err != nil {
+		return nil, err
+	}
 	return newRequestWithAPI[AddOrderServiceInput, Order](a).
 		Post("/air/orders/"+id+"/services", &input).
 		WithOptions(opts...).Single(ctx)
